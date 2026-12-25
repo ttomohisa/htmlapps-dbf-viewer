@@ -1,3 +1,12 @@
+function expandAboutSource() {
+  const script = "$t=[IO.File]::ReadAllText((Join-Path $PWD 'src/index.template.html'));" +
+    "$s=& ./scripts/expand-app-info.ps1 -Template $t;" +
+    "[Console]::Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($s)))";
+  const bytes = require('node:child_process').execFileSync('pwsh', ['-NoProfile','-Command',script],
+    {cwd: root, encoding:'utf8', maxBuffer: 12 * 1024 * 1024});
+  return Buffer.from(bytes, 'base64').toString('utf8');
+}
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,11 +15,17 @@ const zlib = require('node:zlib');
 const vm = require('node:vm');
 const root = path.join(__dirname,'..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
-const normalize = text => text.replace(/\r\n/g,'\n').replace(/"generatedAtUtc"\s*:\s*"[^"]+"/g,'"generatedAtUtc":"BUILD_TIME"');
+function normalizeAboutBuild(value) {
+  return value.replace(/ data-built="\d{4}-\d\d-\d\d \d\d:\d\d UTC" data-revision="(?:[a-f0-9]{40})?"/g, ' data-built="BUILD_TIME" data-revision=""')
+    .replace(/(https:\/\/github\.com\/ttomohisa\/htmlapps-dbf-viewer)\/tree\/[0-9a-f]{40}(?=["<])/g, '$1')
+    .replace(/(<span data-bk-en>Built<\/span><\/dt><dd(?: id="builtAt")?>)\d{4}-\d\d-\d\d \d\d:\d\d UTC<\/dd>/g, '$1BUILD_TIME</dd>');
+}
+
+const normalize = text => normalizeAboutBuild(text).replace(/\r\n/g,'\n').replace(/"generatedAtUtc"\s*:\s*"[^"]+"/g,'"generatedAtUtc":"BUILD_TIME"');
 
 test('generated release carries the current editable source',()=>{
   const template = text => normalize(text).replace(/const (APP_CONFIG|BUILD_MANIFEST|assetBundle) = [\s\S]*?;\n/g, 'const $1 = BUILD_VALUE;\n');
-  assert.equal(template(read('dist/index.html')),template(read('src/index.template.html')));
+  assert.equal(template(read('dist/index.html')),template(expandAboutSource()));
 });
 test('root distribution matches the freshly generated readable release',()=>{
   assert.equal(normalize(read('dbf-viewer.html')),normalize(read('dist/index.html')));
