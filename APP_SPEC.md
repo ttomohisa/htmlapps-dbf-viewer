@@ -161,3 +161,7 @@ The upper-right help button opens a bilingual “使い方と注意事項” / �
 ## v1.0.3 — Interaction requirements
 
 Tab reaches the visible file picker once per action. Status messages stay clear of controls and allow clicks and taps through the message text. The encoding selector has a localized accessible name.
+
+## v1.0.4 — Interaction requirements
+
+Use Tab to reach the file name and its close button separately. Focus stays in the file list when you switch files or close one of several files.
