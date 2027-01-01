@@ -64,6 +64,17 @@ for (const artifact of artifactPaths.length ? artifactPaths : [path.join(root, '
     for(const lang of ['en','ja','en','ja']) h.switchTo(lang);
     assert.equal(JSON.stringify({...h.state,language:undefined}),before);
   });
+  test(`${artifact}: file, page and mobile navigation labels follow language changes`, () => {
+    const h = harness();
+    for (const language of ['ja', 'en', 'ja']) {
+      h.switchTo(language);
+      const names = ['fileManager', 'fileSelect', 'pageJump', 'mobileBottomBar']
+        .map(id => h.get(id).getAttribute('aria-label'));
+      assert.deepEqual(names, language === 'ja'
+        ? ['開いているファイル', '開いているファイル', 'ページ番号', 'セクション']
+        : ['Open files', 'Open files', 'Page number', 'Sections']);
+    }
+  });
   test(`${artifact}: initial Japanese header and Help have localized target names`,()=>{
     const h=harness(),button=h.get(languageId);
     assert.equal(button.getAttribute('aria-label'),'英語に切り替え');assert.equal(button.title,'英語に切り替え');

@@ -24,9 +24,9 @@ GitHub Pages delivers the initial HTML. After it loads, selected files are read 
 
 - **Inspect DBF structure** — Review DBF version, update date, record count, field definitions, record size, header size, and language-driver information.
 - **Read records page by page** — Only the requested page is materialized instead of expanding the entire DBF into JavaScript objects.
-- **Handle legacy text encodings** — Switch decoding when text is garbled, including Shift_JIS / Windows-31J.
+- **Handle legacy text encodings** — Automatic and manual encoding choices, including Shift_JIS / Windows-31J, apply to field names, text values, memos and CSV headers.
 - **Compare the same field across records** — Use Previous record / Next record inside Cell Inspector, following the current page’s sort and deleted-row visibility.
-- **Read memo data when available** — Attach matching `.dbt` / `.fpt` files by basename and load memo blocks on demand.
+- **Read memo data when available** — Attach a dBASE III or IV `.dbt` or a FoxPro `.fpt` file with the same base name. The viewer reads memos on demand, including dBASE IV text spanning multiple blocks.
 - **Review deleted records** — Show or hide records marked as deleted without modifying the source file.
 - **Inspect and export what you see** — Choose visible columns, sort the current page, open full cell values, and copy or save the current page as UTF-8 CSV.
 - **Work with multiple files** — Open several DBF files in one session with status, errors, and displayed data isolated per file tab.
@@ -39,10 +39,10 @@ Just [open the demo](https://ttomohisa.github.io/htmlapps-dbf-viewer/). No insta
 
 ### Use the standalone HTML
 
-1. Download [`dist/index.html`](https://github.com/ttomohisa/htmlapps-dbf-viewer/blob/main/dist/index.html) from this repository.
+1. Download [`dbf-viewer.html`](https://github.com/ttomohisa/htmlapps-dbf-viewer/raw/refs/heads/main/dbf-viewer.html) from this repository.
 2. Open it directly in a current Chromium-based browser, Firefox, or Safari.
 
-The repository also includes `dist/index.self-extract.html`, a self-extracting single-HTML variant that restores the readable standalone HTML in the browser before the app starts.
+The local build also creates `dist/index.self-extract.html`, which restores the readable standalone HTML in the browser before the app starts.
 
 ### Build it locally
 
@@ -60,7 +60,9 @@ Python, Node.js, and a local web server are not required. The builder uses Windo
 3. Browse records with the paging controls. Change the text encoding if legacy text is garbled.
 4. Show deleted records when you need to inspect rows marked as deleted.
 5. Click a cell to inspect its full value. Use Previous record / Next record to move through the same field without closing the inspector. It stops at the first/last visible row on the current page. Memo content is loaded only when needed; Copy value becomes available after it finishes.
-6. Copy or save the current preview page as UTF-8 CSV.
+6. Use **Columns** to select at least one field. Copy or save the current preview page as UTF-8 CSV. If an attached memo cannot be read, the CSV keeps its reference and the completion message tells you.
+
+On desktop, use Tab to move between each file name and its close button. At widths of 620 px or less, choose a file from the list and press **Close** next to it. Focus returns to the list or, after the last file closes, to **Choose files**. Screen reader labels follow the selected language.
 
 Switching records or closing the inspector prevents an older memo result or error from replacing the current value. Changing pages, files or encoding closes the inspector.
 
@@ -109,7 +111,7 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-
 
 The build/verification flow checks the dependency lock, generates the standalone artifacts, verifies unresolved placeholders and runtime-network restrictions, and builds/verifies the self-extracting variant.
 
-Node.js 24 is required for regression checks. Run `node tests/run-tests.cjs` after building. Tests exercise source, readable HTML, the root distribution and the restored self-extract payload. After an intentional source change, copy the generated `dist/index.html` to `dbf-viewer.html` before the final repository check. Browser, clipboard, download and file-mode checks remain separate manual checks.
+Node.js 24 is required for regression checks. Run `node tests/run-tests.cjs` after building. Tests exercise source, readable HTML, the root distribution and the restored self-extract payload. After an intentional source change, copy the generated `dist/index.html` to `dbf-viewer.html` before the final repository check. With Playwright and Chromium installed, run `node scripts/mobile-layout.browser.cjs` to test the offline DBF workflow and responsive layout.
 
 ## Privacy and runtime network protection
 
@@ -129,7 +131,7 @@ The GitHub Pages version requires one initial request to load the HTML. After th
 
 ## Dependencies
 
-DBF Viewer v1.0.1 does not bundle third-party runtime JavaScript libraries.
+DBF Viewer v1.0.5 does not bundle third-party runtime JavaScript libraries.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for format/project notices.
 

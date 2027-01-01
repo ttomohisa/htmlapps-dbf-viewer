@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.5 - 2027-01-01
+
+- Decode field names with the same automatic or manual encoding as record text, including Shift_JIS names in CSV headers.
+- Read the declared body of dBASE IV DBT memos across blocks. Keep references in CSV and notify the user if attached memo data is damaged.
+- Let phone users close the selected file and continue from the file list or the initial picker. Localize file, page and navigation labels in Japanese and English.
+- Explain why at least one column must remain selected and prevent CSV copy or download with no visible fields.
+
 ## v1.0.4 - 2026-12-27
 
 - Use Tab to reach the file name and its close button separately. Focus stays in the file list when you switch files or close one of several files.

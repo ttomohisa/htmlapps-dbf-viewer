@@ -23,6 +23,14 @@ function normalizeAboutBuild(value) {
 
 const normalize = text => normalizeAboutBuild(text).replace(/\r\n/g,'\n').replace(/"generatedAtUtc"\s*:\s*"[^"]+"/g,'"generatedAtUtc":"BUILD_TIME"');
 
+test('current release references in the spec and both READMEs match app.config.json', () => {
+  const version = 'v' + JSON.parse(read('app.config.json')).version;
+  assert.ok(read('APP_SPEC.md').includes('**Version:** ' + version));
+  for (const file of ['README.md', 'README.ja.md']) {
+    assert.equal(read(file).match(/DBF Viewer (v\d+\.\d+\.\d+)/)?.[1], version, file);
+  }
+});
+
 test('generated release carries the current editable source',()=>{
   const template = text => normalize(text).replace(/const (APP_CONFIG|BUILD_MANIFEST|assetBundle) = [\s\S]*?;\n/g, 'const $1 = BUILD_VALUE;\n');
   assert.equal(template(read('dist/index.html')),template(expandAboutSource()));
