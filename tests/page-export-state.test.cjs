@@ -7,7 +7,7 @@ const test = require('node:test');
 // Execute the production parser/state/export functions, with only DOM output and
 // clipboard/download delivery stubbed. Fixtures are tiny, synthetic local files.
 const source = fs.readFileSync(process.env.DBF_TEST_HTML || path.join(__dirname, '../src/index.template.html'), 'utf8');
-const names = ['closeCell','basename','extension','uniqueId','safeTextDecoder','decodeText','decodeAscii','isAllZero','parseDbfHeader','getActiveEncoding','parseMemoReference','parseFieldValue','readPage','readMemo','getActiveFile','buildFileState','activateFile','closeFile','visibleRows','renderDataLoading','renderPagination','resolveCellForCsv','csvEscape','buildCurrentCsv','normalizedFilenameBase','copyCsv','downloadCsv','pageContext','isCurrentPageContext','isPageReady','refreshCsvActions','createCsvSnapshot','isCsvSnapshotLive','isCsvSnapshotCurrent','buildCsv'];
+const names = ['decodeFieldNames','captureMemoContext','canExportCsv','closeCell','basename','extension','uniqueId','safeTextDecoder','decodeText','decodeAscii','isAllZero','parseDbfHeader','getActiveEncoding','parseMemoReference','parseFieldValue','readPage','readMemo','getActiveFile','buildFileState','activateFile','closeFile','visibleRows','renderDataLoading','renderPagination','resolveCellForCsv','csvEscape','buildCurrentCsv','normalizedFilenameBase','copyCsv','downloadCsv','pageContext','isCurrentPageContext','isPageReady','refreshCsvActions','createCsvSnapshot','isCsvSnapshotLive','isCsvSnapshotCurrent','buildCsv'];
 function extract(name) {
   const match = new RegExp('^      (?:async )?function ' + name + '\\(', 'm').exec(source);
   if (!match) return ''; // New helpers are absent on the intentionally failing baseline.
@@ -129,4 +129,22 @@ test('ordinary copy still uses the legacy fallback when clipboard is unavailable
 test('FPT export retains its source and encoding across all three memo reads',async()=>{
   const h=harness(),f=await ready(h,'Fox.dbf',['Alpha'],true),bytes=Buffer.alloc(1024);bytes.writeUInt16BE(512,6);bytes.writeUInt32BE(1,512);bytes.writeUInt32BE(4,516);bytes.write('caf\xe9',520,'latin1');const gate=gateFile(new File([bytes],'Fox.fpt'));f.memoFile=gate.file;f.memoKind='FPT';const job=h.api.buildCurrentCsv(f);await waitForReads(gate);
   f.memoFile=new File([Buffer.alloc(1)],'Other.fpt');f.encodingMode='utf-8';await gate.pending[0].resolve();await waitForReads(gate,2);await gate.pending[1].resolve();await waitForReads(gate,3);await gate.pending[2].resolve();assert.equal(await job,'NAME,NOTE\r\nAlpha,café');
+});
+
+test('zero visible fields disable both CSV actions and block direct exports, even with deleted rows', async () => {
+  const h = harness(), file = await ready(h);
+  file.showDeleted = true;
+  file.rows[0].deleted = true;
+  file.hiddenFields.add(0);
+  h.api.refreshCsvActions();
+  exportsDisabled(h);
+  await assert.rejects(h.api.buildCurrentCsv(file));
+  await h.api.downloadCsv();
+  await h.api.copyCsv();
+  assert.equal(h.downloads.length, 0);
+  assert.equal(h.copies.length, 0);
+  file.hiddenFields.clear();
+  h.api.refreshCsvActions();
+  assert.equal(h.node('#copyCsvButton').disabled, false);
+  assert.equal(await h.api.buildCurrentCsv(file), '__deleted,NAME\r\ntrue,Alpha');
 });

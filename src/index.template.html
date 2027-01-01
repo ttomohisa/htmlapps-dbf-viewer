@@ -181,6 +181,7 @@
     .file-tab-close:hover { background: color-mix(in srgb,var(--surface-hover) 84%,transparent); color: var(--text); }
     .file-tab-close svg { width: 15px; height: 15px; }
     .file-select-wrap { display: none; min-width: 0; flex: 1; }
+    .close-selected-file { display: none; }
     select,input[type="text"],input[type="number"] {
       min-height: 40px;
       border: 1px solid var(--line);
@@ -207,6 +208,7 @@
     .status-banner.warning { border-color: #e4c36c; background: var(--warning-soft); color: var(--warning); }
     .status-banner.error { border-color: #efb4ae; background: var(--danger-soft); color: var(--danger); }
     .status-banner svg { width: 18px; height: 18px; margin-top: 1px; flex: 0 0 auto; }
+    #activeFileSubtitle,.status-banner,.app-toast-message { overflow-wrap: anywhere; }
     .app-page { margin-bottom: 14px; }
     .section { overflow: hidden; }
     .section + .section { margin-top: 14px; }
@@ -326,6 +328,7 @@
     .column-option { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; }
     .column-option input { accent-color: var(--accent); }
     .column-option span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+    .column-error:not(:empty) { margin-top: 12px; color: var(--danger); font-size: 12px; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
     .mobile-bottom-bar { display: none; }
     .footer { padding: 12px 4px 0; display: flex; justify-content: flex-start; color: var(--muted); font-size: 12px; }
@@ -353,7 +356,8 @@
       .file-manager-inner { align-items: stretch; }
       .file-tabs { display: none; }
       .file-select-wrap { display: block; }
-      .file-select-wrap select { width: 100%; }
+      .file-select-wrap select { width: 100%; text-overflow: ellipsis; }
+      .close-selected-file { display: inline-flex; }
       .section-head { align-items: stretch; flex-direction: column; padding: 13px 14px; }
       .section-body { padding: 13px 14px 15px; }
       .summary-grid { gap: 7px; }
@@ -555,13 +559,14 @@
 
     <input class="hidden-input" id="fileInput" type="file" accept=".dbf,.dbt,.fpt" multiple hidden>
 
-    <section class="shell file-manager" id="fileManager" aria-label="Open files">
+    <section class="shell file-manager" id="fileManager" data-i18n-aria-label="openFiles" aria-label="開いているファイル">
       <div class="file-manager-inner">
         <div class="file-tabs" id="fileTabs"></div>
         <label class="file-select-wrap">
-          <span class="sr-only" data-i18n="openFile">開いているファイル</span>
-          <select id="fileSelect" aria-label="Open files"></select>
+          <span class="sr-only" data-i18n="openFiles">開いているファイル</span>
+          <select id="fileSelect" data-i18n-aria-label="openFiles" aria-label="開いているファイル"></select>
         </label>
+        <button class="button close-selected-file" id="closeFileButton" type="button" data-i18n="close">閉じる</button>
         <button class="button" id="addFilesButton" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span data-i18n="addFiles">追加</span>
@@ -641,7 +646,7 @@
                 <span data-i18n="previous">前へ</span>
               </button>
               <div class="page-info" id="pageInfo"></div>
-              <label><span class="sr-only" data-i18n="pageNumber">ページ番号</span><input class="page-jump" id="pageJump" type="number" min="1" inputmode="numeric" aria-label="Page number"></label>
+              <label><span class="sr-only" data-i18n="pageNumber">ページ番号</span><input class="page-jump" id="pageJump" type="number" min="1" inputmode="numeric" data-i18n-aria-label="pageNumber" aria-label="ページ番号"></label>
               <button class="button" id="nextButton" type="button" data-i18n-aria-label="nextPage" aria-label="次のページ">
                 <span data-i18n="next">次へ</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
@@ -677,7 +682,7 @@
   </footer>
   </main>
 
-  <nav class="mobile-bottom-bar" id="mobileBottomBar" aria-label="Sections">
+  <nav class="mobile-bottom-bar" id="mobileBottomBar" data-i18n-aria-label="sections" aria-label="セクション">
     <button class="mobile-nav-button active" type="button" data-mobile-target="overview">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
       <span data-i18n="overviewTab">概要</span>
@@ -704,10 +709,10 @@
       <h3 data-i18n="helpBasicsTitle">基本操作</h3>
 
       <ol>
-        <li data-i18n="helpStep1">DBFファイルを選択またはドロップします。DBT / FPTがある場合は一緒に追加できます。PCではファイル名と閉じるボタンにTabキーで順に移動できます。</li>
+        <li data-i18n="helpStep1">DBFファイルを選択またはドロップします。DBT / FPTがある場合は一緒に追加できます。PCではTabキーでファイル名と閉じるボタンに順に移動できます。狭い画面ではファイルを選び、隣の「閉じる」を押します。</li>
         <li data-i18n="helpStep2">ファイル情報とフィールド構成を確認し、データをページ単位で移動します。</li>
-        <li data-i18n="helpStep3">文字化けする場合はファイル情報の文字コードを変更します。セルをクリックすると完全な値を確認できます。「前のレコード」「次のレコード」で同じフィールドを現在ページの表示順に確認できます。削除済みの表示設定に従い、ページの端で止まります。</li>
-        <li data-i18n="helpStep4">必要なページを表示した状態で、現在ページをCSVとしてコピーまたは保存できます。</li>
+        <li data-i18n="helpStep3">ファイル情報で文字コードを変えると、フィールド名とデータの両方に反映されます。セルをクリックすると完全な値を確認できます。「前のレコード」「次のレコード」で同じフィールドを現在ページの表示順に確認できます。削除済みの表示設定に従い、ページの端で止まります。</li>
+        <li data-i18n="helpStep4">「列」で表示する列を1つ以上選び、現在ページをCSVとしてコピーまたは保存します。</li>
       </ol>
       <h3 data-i18n="helpPrivacyTitle">プライバシー</h3>
       <p data-i18n="helpPrivacyBody">DBF / DBT / FPTはブラウザー内だけで読み取ります。このアプリから外部サーバーへ送信しません。</p>
@@ -715,7 +720,7 @@
       <ul>
         <li data-i18n="helpNoteReadOnly">閲覧専用です。元のDBFやメモファイルを書き換えません。</li>
         <li data-i18n="helpNoteCsv">CSV出力は読み込みが完了した現在ページが対象です。処理中や読み込みエラー時は利用できません。出力開始時の列・行・文字コード・メモ・ファイル名を保持します。タブやページを切り替えても開始済みの出力はその内容で完了します。元のタブを閉じるか同じファイルで新しい出力を開始すると、ブラウザーに渡す前の未完了の出力を中止します。</li>
-        <li data-i18n="helpNoteMemo">メモフィールドの内容には同名のDBT / FPTが必要な場合があります。メモファイルがなくてもDBF本体は確認できます。</li>
+        <li data-i18n="helpNoteMemo">メモを読むには、DBFと同じ名前のDBT（dBASE III / IV）またはFPT（FoxPro）を追加します。メモを読めない場合もDBF本体は確認できます。CSVには参照番号を残し、追加したメモの読み取りに失敗したときは出力後にお知らせします。</li>
         <li data-i18n="helpNoteDialect">DBFには複数の方言があります。未知のフィールド型や特殊なメモ形式は完全には表示できない場合があります。</li>
         <li data-i18n="helpNoteIndexes">NDX / MDX / CDXなどのインデックスファイルは使用しません。</li>
       </ul>
@@ -768,7 +773,14 @@
 
   <dialog id="columnsDialog" aria-labelledby="columnsDialogTitle">
     <div class="dialog-header"><h2 id="columnsDialogTitle" data-i18n="columnsTitle">表示する列</h2><button class="icon-button" id="closeColumnsButton" type="button" data-i18n-aria-label="close" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="dialog-body"><div class="columns-list" id="columnsList"></div><div class="dialog-actions"><button class="button" id="showAllColumnsButton" type="button" data-i18n="showAllColumns">すべて表示</button><button class="button primary" id="applyColumnsButton" type="button" data-i18n="done">完了</button></div></div>
+    <div class="dialog-body">
+      <div class="columns-list" id="columnsList"></div>
+      <div class="column-error" id="columnError" role="status"></div>
+      <div class="dialog-actions">
+        <button class="button" id="showAllColumnsButton" type="button" data-i18n="showAllColumns">すべて表示</button>
+        <button class="button primary" id="applyColumnsButton" type="button" data-i18n="done" aria-describedby="columnError">完了</button>
+      </div>
+    </div>
   </dialog>
 
   <script>
@@ -816,8 +828,9 @@
       const translations = {
         ja: {
           brandMeta: 'DBFをブラウザー内で確認', introTitle: 'DBFファイルを開いて中身を確認', lead: 'フィールド構成やレコードをブラウザー内で確認します。文字化けした場合は文字コードを切り替えられます。', localBadge: '完全ローカル処理',
-          helpTitle: '使い方と注意事項', close: '閉じる', helpBasicsTitle: '基本操作',  helpStep1: 'DBFファイルを選択またはドロップします。DBT / FPTがある場合は一緒に追加できます。PCではファイル名と閉じるボタンにTabキーで順に移動できます。', helpStep2: 'ファイル情報とフィールド構成を確認し、データをページ単位で移動します。', helpStep3: '文字化けする場合はファイル情報の文字コードを変更します。セルをクリックすると完全な値を確認できます。「前のレコード」「次のレコード」で同じフィールドを現在ページの表示順に確認できます。削除済みの表示設定に従い、ページの端で止まります。', helpStep4: '必要なページを表示した状態で、現在ページをCSVとしてコピーまたは保存できます。', helpPrivacyTitle: 'プライバシー', helpPrivacyBody: 'DBF / DBT / FPTはブラウザー内だけで読み取ります。このアプリから外部サーバーへ送信しません。', helpNotesTitle: '注意事項', helpNoteReadOnly: '閲覧専用です。元のDBFやメモファイルを書き換えません。', helpNoteCsv: 'CSV出力は読み込みが完了した現在ページが対象です。処理中や読み込みエラー時は利用できません。出力開始時の列・行・文字コード・メモ・ファイル名を保持します。タブやページを切り替えても開始済みの出力はその内容で完了します。元のタブを閉じるか同じファイルで新しい出力を開始すると、ブラウザーに渡す前の未完了の出力を中止します。', helpNoteMemo: 'メモフィールドの内容には同名のDBT / FPTが必要な場合があります。メモファイルがなくてもDBF本体は確認できます。', helpNoteDialect: 'DBFには複数の方言があります。未知のフィールド型や特殊なメモ形式は完全には表示できない場合があります。', helpNoteIndexes: 'NDX / MDX / CDXなどのインデックスファイルは使用しません。', helpOffline: '配布用HTMLは実行時の外部通信を必要とせず、ローカルファイルとして直接開けます。',
-          dropTitle: 'DBFファイルをここにドロップ', dropBody: 'DBT / FPTメモファイルがある場合は一緒に追加できます。', chooseFiles: 'ファイルを選択', supportedFormats: '対応: .dbf / .dbt / .fpt', openFile: '開いているファイル', addFiles: '追加', overviewTitle: 'ファイル情報', fieldsTitle: 'フィールド', fieldsCount: '{count}フィールド', dataTitle: 'データプレビュー', dataSubtitle: '現在ページ分だけDBFから読み込みます。', columns: '列', rowsPerPage: '1ページの行数', showDeleted: '削除済みも表示', loadingRecords: 'レコードを読み込み中…', previousPage: '前のページ', nextPage: '次のページ', previous: '前へ', next: '次へ', pageNumber: 'ページ番号', outputFilename: 'CSVファイル名', copyCsv: 'CSVをコピー', downloadCsv: 'CSVを保存', overviewTab: '概要', fieldsTab: 'フィールド', dataTab: 'データ',
+          helpTitle: '使い方と注意事項', close: '閉じる', helpBasicsTitle: '基本操作',  helpStep1: 'DBFファイルを選択またはドロップします。DBT / FPTがある場合は一緒に追加できます。PCではTabキーでファイル名と閉じるボタンに順に移動できます。狭い画面ではファイルを選び、隣の「閉じる」を押します。', helpStep2: 'ファイル情報とフィールド構成を確認し、データをページ単位で移動します。', helpStep3: 'ファイル情報で文字コードを変えると、フィールド名とデータの両方に反映されます。セルをクリックすると完全な値を確認できます。「前のレコード」「次のレコード」で同じフィールドを現在ページの表示順に確認できます。削除済みの表示設定に従い、ページの端で止まります。', helpStep4: '「列」で表示する列を1つ以上選び、現在ページをCSVとしてコピーまたは保存します。', helpPrivacyTitle: 'プライバシー', helpPrivacyBody: 'DBF / DBT / FPTはブラウザー内だけで読み取ります。このアプリから外部サーバーへ送信しません。', helpNotesTitle: '注意事項', helpNoteReadOnly: '閲覧専用です。元のDBFやメモファイルを書き換えません。', helpNoteCsv: 'CSV出力は読み込みが完了した現在ページが対象です。処理中や読み込みエラー時は利用できません。出力開始時の列・行・文字コード・メモ・ファイル名を保持します。タブやページを切り替えても開始済みの出力はその内容で完了します。元のタブを閉じるか同じファイルで新しい出力を開始すると、ブラウザーに渡す前の未完了の出力を中止します。', helpNoteMemo: 'メモを読むには、DBFと同じ名前のDBT（dBASE III / IV）またはFPT（FoxPro）を追加します。メモを読めない場合もDBF本体は確認できます。CSVには参照番号を残し、追加したメモの読み取りに失敗したときは出力後にお知らせします。', helpNoteDialect: 'DBFには複数の方言があります。未知のフィールド型や特殊なメモ形式は完全には表示できない場合があります。', helpNoteIndexes: 'NDX / MDX / CDXなどのインデックスファイルは使用しません。', helpOffline: '配布用HTMLは実行時の外部通信を必要とせず、ローカルファイルとして直接開けます。',
+          dropTitle: 'DBFファイルをここにドロップ', dropBody: 'DBT / FPTメモファイルがある場合は一緒に追加できます。', chooseFiles: 'ファイルを選択', supportedFormats: '対応: .dbf / .dbt / .fpt', addFiles: '追加', overviewTitle: 'ファイル情報', fieldsTitle: 'フィールド', fieldsCount: '{count}フィールド', dataTitle: 'データプレビュー', dataSubtitle: '現在ページ分だけDBFから読み込みます。', columns: '列', rowsPerPage: '1ページの行数', showDeleted: '削除済みも表示', loadingRecords: 'レコードを読み込み中…', previousPage: '前のページ', nextPage: '次のページ', previous: '前へ', next: '次へ', pageNumber: 'ページ番号', outputFilename: 'CSVファイル名', copyCsv: 'CSVをコピー', downloadCsv: 'CSVを保存', overviewTab: '概要', fieldsTab: 'フィールド', dataTab: 'データ',
+          openFiles: '開いているファイル', closeFile: '{name} を閉じる', sections: 'セクション', selectOneColumn: '表示する列を1つ以上選択してください。',
           cellDetails: 'セルの内容', recordLabel: 'レコード', fieldLabel: 'フィールド', typeLabel: '型', copyValue: '値をコピー', previousRecord: '前のレコード', nextRecord: '次のレコード', cellPosition: '現在ページの表示レコード {position} / {count}', columnsTitle: '表示する列', showAllColumns: 'すべて表示', done: '完了',
           summaryRecords: 'レコード', summaryFields: 'フィールド', summaryUpdated: '最終更新', summaryFormat: '形式', detailFileSize: 'ファイルサイズ', detailHeaderLength: 'ヘッダー長', detailRecordLength: 'レコード長', detailLanguageDriver: '言語ドライバー', detailEncoding: '文字コード', detailMemoFile: 'メモファイル', detailPhysicalRecords: '実データ上のレコード', detailVersionByte: 'バージョン値', noMemoAttached: 'このDBFにはメモフィールドがあります。内容を確認するには同じベース名のDBT / FPTファイルを追加してください。', truncatedWarning: 'ヘッダー記載のレコード数よりファイル内の実データが少ないため、読み取れる範囲だけ表示しています。',
           fieldName: 'フィールド名', dbfType: 'DBF型', readableType: '内容', length: '長さ', decimals: '小数桁', noFields: 'フィールド定義を見つけられませんでした。', record: 'レコード', deleted: '削除済み', noRows: 'このページに表示できるレコードがありません。', pageOf: '{page} / {pages}ページ', range: '{start}–{end} / {total}件', recordsHidden: 'このページの削除済み {count}件を非表示',
@@ -825,12 +838,14 @@
           typeText: 'テキスト', typeNumber: '数値', typeDate: '日付', typeLogical: '真偽値', typeInteger: '整数', typeDouble: '倍精度数値', typeCurrency: '通貨', typeDateTime: '日時', typeMemo: 'メモ', typeBinary: 'バイナリ', typeUnknown: '不明', null: 'null', blank: '空', memoRef: 'Memo #{ref}', binaryMemoRef: 'Binary #{ref}', binaryBytes: '{bytes} bytes', unknownVersion: '不明 (0x{hex})',
           statusReading: '{name} を確認しています…', statusReady: '読み込みが完了しました。', fileAdded: '{name} を開きました', memoAttached: '{name} をメモファイルとして関連付けました', memoNoMatch: '対応するDBFが見つからないメモファイルがあります。DBFも一緒に追加してください。', unsupportedFiles: '対応していないファイルは読み込みませんでした。', loadFailed: '{name} を読み込めませんでした: {message}', readFailed: 'データを読み込めませんでした。', invalidTooSmall: 'DBFヘッダーとして小さすぎます。', invalidHeaderLength: 'ヘッダー長が不正です。', invalidRecordLength: 'レコード長が不正です。', invalidFields: 'フィールド定義がレコード長を超えています。', unsupportedEncoding: 'このブラウザーでは選択した文字コードを利用できません。',
           csvCopied: '現在ページのCSVをコピーしました', csvDownloaded: '現在ページのCSVを保存しました', csvFailed: 'CSVを作成できませんでした。', valueCopied: '値をコピーしました', copyFailed: 'コピーできませんでした', memoMissing: '対応するメモファイルがありません。', memoInvalid: 'メモデータを読み取れませんでした。', memoLoading: 'メモを読み込み中…', closedFile: '{name} を閉じました',
+          csvCopiedWithRefs: 'CSVをコピーしました。読めなかったメモは参照番号で出力しました。', csvDownloadedWithRefs: 'CSVを保存しました。読めなかったメモは参照番号で出力しました。',
           footer: 'DBF Viewer · MIT License · フィールドもレコードもブラウザー内で完結'
         },
         en: {
           brandMeta: 'Inspect DBF files in your browser', introTitle: 'Open a DBF file and inspect its contents', lead: 'Inspect field definitions and records locally in your browser. Switch text encoding when legacy text looks garbled.', localBadge: 'Fully local processing',
-          helpTitle: 'How to use & notes', close: 'Close', helpBasicsTitle: 'Basics',  helpStep1: 'Choose or drop DBF files. You can add DBT / FPT memo files at the same time. On desktop, press Tab to move between the file name and its close button.', helpStep2: 'Review file information and fields, then browse records page by page.', helpStep3: 'If text looks garbled, change the encoding in File information. Click a cell to inspect its full value. Use Previous record / Next record to inspect the same field in the current page’s visible order. Navigation follows Show deleted and stops at page boundaries.', helpStep4: 'With the needed page visible, copy or download the current page as CSV.', helpPrivacyTitle: 'Privacy', helpPrivacyBody: 'DBF / DBT / FPT files are read only inside your browser. This app does not send them to an external server.', helpNotesTitle: 'Notes', helpNoteReadOnly: 'The viewer is read-only and never rewrites the source DBF or memo files.', helpNoteCsv: 'CSV is available only after the current page finishes loading. It keeps the columns, rows, encoding, memo source and filename captured when export starts, even if you switch tabs or pages. Closing the source tab or starting a newer export from the same file cancels output that has not yet been handed to the browser.', helpNoteMemo: 'Memo fields may require a matching DBT / FPT file. The DBF itself remains viewable without the memo file.', helpNoteDialect: 'DBF has several dialects. Unknown field types and unusual memo formats may not be fully decoded.', helpNoteIndexes: 'Index files such as NDX / MDX / CDX are not used.', helpOffline: 'The distributable HTML needs no runtime network access and can be opened directly as a local file.',
-          dropTitle: 'Drop DBF files here', dropBody: 'Add DBT / FPT memo files at the same time when available.', chooseFiles: 'Choose files', supportedFormats: 'Supported: .dbf / .dbt / .fpt', openFile: 'Open file', addFiles: 'Add', overviewTitle: 'File information', fieldsTitle: 'Fields', fieldsCount: '{count} fields', dataTitle: 'Data preview', dataSubtitle: 'Only the current page is read from the DBF.', columns: 'Columns', rowsPerPage: 'Rows per page', showDeleted: 'Show deleted', loadingRecords: 'Loading records…', previousPage: 'Previous page', nextPage: 'Next page', previous: 'Previous', next: 'Next', pageNumber: 'Page number', outputFilename: 'CSV filename', copyCsv: 'Copy CSV', downloadCsv: 'Download CSV', overviewTab: 'Overview', fieldsTab: 'Fields', dataTab: 'Data',
+          helpTitle: 'How to use & notes', close: 'Close', helpBasicsTitle: 'Basics',  helpStep1: 'Choose or drop DBF files. You can add DBT / FPT memo files at the same time. On desktop, press Tab to move between the file name and its close button. On narrow screens, select a file and press Close next to its name.', helpStep2: 'Review file information and fields, then browse records page by page.', helpStep3: 'Change Text encoding in File information to update both field names and data. Click a cell to inspect its full value. Use Previous record / Next record to inspect the same field in the current page’s visible order. Navigation follows Show deleted and stops at page boundaries.', helpStep4: 'Choose at least one field in Columns, then copy or download the current page as CSV.', helpPrivacyTitle: 'Privacy', helpPrivacyBody: 'DBF / DBT / FPT files are read only inside your browser. This app does not send them to an external server.', helpNotesTitle: 'Notes', helpNoteReadOnly: 'The viewer is read-only and never rewrites the source DBF or memo files.', helpNoteCsv: 'CSV is available only after the current page finishes loading. It keeps the columns, rows, encoding, memo source and filename captured when export starts, even if you switch tabs or pages. Closing the source tab or starting a newer export from the same file cancels output that has not yet been handed to the browser.', helpNoteMemo: 'Add a DBT (dBASE III / IV) or FPT (FoxPro) file with the same base name as the DBF to read memos. If a memo cannot be read, you can still browse the DBF. CSV keeps the memo reference and reports any read errors in attached files.', helpNoteDialect: 'DBF has several dialects. Unknown field types and unusual memo formats may not be fully decoded.', helpNoteIndexes: 'Index files such as NDX / MDX / CDX are not used.', helpOffline: 'The distributable HTML needs no runtime network access and can be opened directly as a local file.',
+          dropTitle: 'Drop DBF files here', dropBody: 'Add DBT / FPT memo files at the same time when available.', chooseFiles: 'Choose files', supportedFormats: 'Supported: .dbf / .dbt / .fpt', addFiles: 'Add', overviewTitle: 'File information', fieldsTitle: 'Fields', fieldsCount: '{count} fields', dataTitle: 'Data preview', dataSubtitle: 'Only the current page is read from the DBF.', columns: 'Columns', rowsPerPage: 'Rows per page', showDeleted: 'Show deleted', loadingRecords: 'Loading records…', previousPage: 'Previous page', nextPage: 'Next page', previous: 'Previous', next: 'Next', pageNumber: 'Page number', outputFilename: 'CSV filename', copyCsv: 'Copy CSV', downloadCsv: 'Download CSV', overviewTab: 'Overview', fieldsTab: 'Fields', dataTab: 'Data',
+          openFiles: 'Open files', closeFile: 'Close {name}', sections: 'Sections', selectOneColumn: 'Select at least one column to display.',
           cellDetails: 'Cell contents', recordLabel: 'Record', fieldLabel: 'Field', typeLabel: 'Type', copyValue: 'Copy value', previousRecord: 'Previous record', nextRecord: 'Next record', cellPosition: 'Visible record {position} of {count} on this page', columnsTitle: 'Visible columns', showAllColumns: 'Show all', done: 'Done',
           summaryRecords: 'Records', summaryFields: 'Fields', summaryUpdated: 'Last update', summaryFormat: 'Format', detailFileSize: 'File size', detailHeaderLength: 'Header length', detailRecordLength: 'Record length', detailLanguageDriver: 'Language driver', detailEncoding: 'Text encoding', detailMemoFile: 'Memo file', detailPhysicalRecords: 'Records in file', detailVersionByte: 'Version byte', noMemoAttached: 'This DBF contains memo fields. Add a DBT / FPT file with the same basename to inspect memo contents.', truncatedWarning: 'The file contains fewer record bytes than the record count declared in its header. Only the physically available records are shown.',
           fieldName: 'Field name', dbfType: 'DBF type', readableType: 'Meaning', length: 'Length', decimals: 'Decimals', noFields: 'No field definitions were found.', record: 'Record', deleted: 'Deleted', noRows: 'There are no visible records on this page.', pageOf: 'Page {page} of {pages}', range: '{start}–{end} of {total}', recordsHidden: '{count} deleted records hidden on this page',
@@ -838,6 +853,7 @@
           typeText: 'Text', typeNumber: 'Number', typeDate: 'Date', typeLogical: 'Boolean', typeInteger: 'Integer', typeDouble: 'Double', typeCurrency: 'Currency', typeDateTime: 'Date/time', typeMemo: 'Memo', typeBinary: 'Binary', typeUnknown: 'Unknown', null: 'null', blank: 'blank', memoRef: 'Memo #{ref}', binaryMemoRef: 'Binary #{ref}', binaryBytes: '{bytes} bytes', unknownVersion: 'Unknown (0x{hex})',
           statusReading: 'Inspecting {name}…', statusReady: 'Ready.', fileAdded: 'Opened {name}', memoAttached: 'Attached {name} as the memo file', memoNoMatch: 'Some memo files have no matching DBF. Add the DBF file as well.', unsupportedFiles: 'Unsupported files were ignored.', loadFailed: 'Could not open {name}: {message}', readFailed: 'Could not load data.', invalidTooSmall: 'The file is too small to contain a DBF header.', invalidHeaderLength: 'The DBF header length is invalid.', invalidRecordLength: 'The DBF record length is invalid.', invalidFields: 'Field definitions exceed the declared record length.', unsupportedEncoding: 'This browser does not support the selected encoding.',
           csvCopied: 'Copied CSV for the current page', csvDownloaded: 'Downloaded CSV for the current page', csvFailed: 'Could not create CSV.', valueCopied: 'Copied value', copyFailed: 'Could not copy', memoMissing: 'No matching memo file is attached.', memoInvalid: 'Could not read this memo value.', memoLoading: 'Loading memo…', closedFile: 'Closed {name}',
+          csvCopiedWithRefs: 'Copied CSV. Unreadable memos were included as references.', csvDownloadedWithRefs: 'Downloaded CSV. Unreadable memos were included as references.',
           footer: 'DBF Viewer · MIT License · Field and record inspection stay in the browser'
         }
       };
@@ -867,7 +883,11 @@
       function readStorage(key) { try { return localStorage.getItem(key); } catch { return null; } }
       function writeStorage(key, value) { try { localStorage.setItem(key, value); } catch { /* unavailable */ } }
       function detectLanguage() { if (APP_CONFIG.defaultLanguage === 'ja' || APP_CONFIG.defaultLanguage === 'en') return APP_CONFIG.defaultLanguage; return (navigator.language || '').toLowerCase().startsWith('ja') ? 'ja' : 'en'; }
-      function t(key, vars = {}) { let value = translations[state.language]?.[key] ?? translations.en[key] ?? key; Object.entries(vars).forEach(([name, replacement]) => { value = value.replaceAll(`{${name}}`, String(replacement)); }); return value; }
+      function t(key, vars = {}) {
+        const value = translations[state.language]?.[key] ?? translations.en[key] ?? key;
+        // Insert file names literally, including replacement patterns such as $&.
+        return value.replace(/\{(\w+)\}/g, (token, name) => Object.hasOwn(vars, name) ? String(vars[name]) : token);
+      }
       function formatNumber(value) { return new Intl.NumberFormat(state.language === 'ja' ? 'ja-JP' : 'en-US').format(value); }
       function formatBytes(bytes) { if (!Number.isFinite(bytes)) return '—'; const units = ['B','KB','MB','GB','TB']; let value = bytes; let index = 0; while (value >= 1024 && index < units.length - 1) { value /= 1024; index += 1; } const digits = index === 0 ? 0 : value >= 100 ? 0 : value >= 10 ? 1 : 2; return `${value.toFixed(digits)} ${units[index]}`; }
       function escapeHtml(value) { return String(value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch])); }
@@ -926,6 +946,17 @@
         return `0x${hexByte(header.languageDriver)}${mapped ? ` · ${mapped.label}` : ''}`;
       }
 
+      function decodeFieldNames(header, encoding) {
+        const decoder = new TextDecoder(encoding);
+        for (const field of header.fields) {
+          // A fixed-width name can end with an incomplete multibyte character.
+          // Discard only the pending bytes and never carry them into the next name.
+          const name = decoder.decode(field.nameBytes, { stream: true });
+          decoder.decode();
+          field.name = name.trim() || `FIELD_${field.index + 1}`;
+        }
+      }
+
       async function parseDbfHeader(file) {
         if (file.size < 33) throw new Error(t('invalidTooSmall'));
         let bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 65536)).arrayBuffer());
@@ -944,12 +975,12 @@
           const descriptor = bytes.subarray(offset, offset + 32);
           let nameEnd = descriptor.subarray(0,11).indexOf(0);
           if (nameEnd < 0) nameEnd = 11;
-          const name = decodeAscii(descriptor.subarray(0,nameEnd)).trim() || `FIELD_${fields.length + 1}`;
+          const nameBytes = descriptor.slice(0, nameEnd);
           const type = String.fromCharCode(descriptor[11] || 0).trim() || '?';
           const length = descriptor[16];
           const decimals = descriptor[17];
           const flags = descriptor[18];
-          fields.push({ index: fields.length, name, type, length, decimals, flags, offset: recordOffset });
+          fields.push({ index: fields.length, nameBytes, type, length, decimals, flags, offset: recordOffset });
           recordOffset += length;
           offset += 32;
         }
@@ -961,11 +992,13 @@
         const availableBytes = Math.max(0, file.size - headerLength);
         const physicalRecords = Math.floor(availableBytes / recordLength);
         const effectiveRecords = Math.min(recordCount, physicalRecords);
-        return {
+        const header = {
           version, recordCount, headerLength, recordLength, fields, lastUpdate,
           languageDriver: bytes[29], physicalRecords, effectiveRecords, truncated: physicalRecords < recordCount,
           hasMemoFields: fields.some(field => ['M','G','P'].includes(field.type.toUpperCase()))
         };
+        decodeFieldNames(header, getAutoEncoding(header));
+        return header;
       }
 
       function fieldTypeKey(field) {
@@ -1053,8 +1086,11 @@
       function isPageReady(fileState) {
         return Boolean(fileState?.header && !fileState.loading && !fileState.error && !fileState.dataError && isCurrentPageContext(fileState,fileState.readyPage));
       }
+      function canExportCsv(fileState) {
+        return isPageReady(fileState) && fileState.header.fields.some(field => !fileState.hiddenFields.has(field.index));
+      }
       function refreshCsvActions() {
-        const disabled = !isPageReady(getActiveFile());
+        const disabled = !canExportCsv(getActiveFile());
         $('#copyCsvButton').disabled = disabled; $('#downloadCsvButton').disabled = disabled;
       }
       async function readPage(fileState) {
@@ -1110,36 +1146,46 @@
         }
       }
 
-      async function readMemo(fileState, memoRef, binaryHint = false) {
+      function captureMemoContext(fileState) {
+        const { memoFile, memoKind, header } = fileState;
+        return { memoFile, memoKind, dbfVersion: header.version, encoding: getActiveEncoding(fileState) };
+      }
+
+      async function readMemo({ memoFile, memoKind, dbfVersion, encoding }, memoRef, binaryHint = false) {
         if (!memoRef) return '';
-        if (!fileState.memoFile) throw new Error(t('memoMissing'));
-        const kind = fileState.memoKind || extension(fileState.memoFile.name).toUpperCase();
-        if (kind === 'FPT') {
-          const head = new Uint8Array(await fileState.memoFile.slice(0,512).arrayBuffer());
-          if (head.length < 8) throw new Error(t('memoInvalid'));
-          const headView = new DataView(head.buffer, head.byteOffset, head.byteLength);
-          let blockSize = headView.getUint16(6,false);
-          if (!blockSize || blockSize < 32 || blockSize > 65535) blockSize = 512;
+        if (!memoFile) throw new Error(t('memoMissing'));
+        const kind = memoKind || extension(memoFile.name).toUpperCase();
+        const dbtIV = kind === 'DBT' && (dbfVersion === 0x8B || dbfVersion === 0xCB);
+        if (dbtIV || kind === 'FPT') {
+          // DBT IV stores its block size at byte 20 (little endian), FPT at 6 (big endian).
+          const sizeOffset = dbtIV ? 20 : 6;
+          if (memoFile.size < sizeOffset + 2) throw new Error(t('memoInvalid'));
+          const size = new DataView(await memoFile.slice(sizeOffset, sizeOffset + 2).arrayBuffer());
+          let blockSize = size.getUint16(0, dbtIV) || 512;
+          if (dbtIV && blockSize < 22) throw new Error(t('memoInvalid'));
+          if (!dbtIV && blockSize < 32) blockSize = 512;
           const offset = memoRef * blockSize;
-          if (offset + 8 > fileState.memoFile.size) throw new Error(t('memoInvalid'));
-          const blockHead = new Uint8Array(await fileState.memoFile.slice(offset,offset + 8).arrayBuffer());
-          const blockView = new DataView(blockHead.buffer,blockHead.byteOffset,blockHead.byteLength);
-          const memoType = blockView.getUint32(0,false); const length = blockView.getUint32(4,false);
-          if (length > MAX_MEMO_BYTES || offset + 8 + length > fileState.memoFile.size) throw new Error(t('memoInvalid'));
-          const data = new Uint8Array(await fileState.memoFile.slice(offset + 8,offset + 8 + length).arrayBuffer());
-          if (memoType === 1 && !binaryHint) return decodeText(data,getActiveEncoding(fileState)).replace(/\u0000+$/g,'');
+          if (offset + 8 > memoFile.size) throw new Error(t('memoInvalid'));
+          const block = new DataView(await memoFile.slice(offset, offset + 8).arrayBuffer());
+          const type = block.getUint32(0, dbtIV);
+          if (dbtIV && type !== 0x0008FFFF) throw new Error(t('memoInvalid'));
+          // Only DBT IV counts the eight-byte block header in the declared length.
+          const length = block.getUint32(4, dbtIV) - (dbtIV ? 8 : 0);
+          if (length < 0 || length > MAX_MEMO_BYTES || offset + 8 + length > memoFile.size) throw new Error(t('memoInvalid'));
+          const data = new Uint8Array(await memoFile.slice(offset + 8, offset + 8 + length).arrayBuffer());
+          if (!binaryHint && (dbtIV || type === 1)) return decodeText(data, encoding);
           return `${t('binaryBytes',{bytes:formatNumber(data.length)})}\n${bytesToHex(data,256)}`;
         }
         const blockSize = 512;
         const offset = memoRef * blockSize;
-        if (offset >= fileState.memoFile.size) throw new Error(t('memoInvalid'));
-        const end = Math.min(fileState.memoFile.size, offset + MAX_MEMO_BYTES);
-        const data = new Uint8Array(await fileState.memoFile.slice(offset,end).arrayBuffer());
+        if (offset >= memoFile.size) throw new Error(t('memoInvalid'));
+        const end = Math.min(memoFile.size, offset + MAX_MEMO_BYTES);
+        const data = new Uint8Array(await memoFile.slice(offset,end).arrayBuffer());
         let length = data.length;
         for (let index = 0; index < data.length - 1; index += 1) {
           if (data[index] === 0x1A && data[index + 1] === 0x1A) { length = index; break; }
         }
-        return decodeText(data.subarray(0,length),getActiveEncoding(fileState)).replace(/\u0000+$/g,'').trimEnd();
+        return decodeText(data.subarray(0,length),encoding).trimEnd();
       }
 
       function getActiveFile() { return state.files.find(item => item.id === state.activeId) || null; }
@@ -1201,7 +1247,7 @@
         $('#emptyState').hidden = true; $('#fileManager').classList.add('show'); $('#content').classList.add('show'); $('#mobileBottomBar').classList.add('show'); document.body.classList.add('has-mobile-bar');
         renderFileManager(); renderOverview(fileState); renderFields(fileState); renderColumnsDialog(fileState);
         $('#pageSizeSelect').value = String(fileState.pageSize); $('#showDeletedCheckbox').checked = fileState.showDeleted; $('#outputFilename').value = fileState.outputFilename;
-        const hasHeader = Boolean(fileState.header); $('#pageSizeSelect').disabled = !hasHeader; $('#showDeletedCheckbox').disabled = !hasHeader; $('#columnsButton').disabled = !hasHeader; refreshCsvActions();
+        const hasHeader = Boolean(fileState.header); $('#pageSizeSelect').disabled = !hasHeader; $('#showDeletedCheckbox').disabled = !hasHeader; $('#columnsButton').disabled = !fileState.header?.fields.length; refreshCsvActions();
         if (!hasHeader) { renderDataLoading(false); renderDataTable(fileState); return; }
         await readPage(fileState);
       }
@@ -1227,13 +1273,15 @@
 
         const tabs = $('#fileTabs'); tabs.replaceChildren();
         const select = $('#fileSelect'); select.replaceChildren();
+        const active = getActiveFile();
+        $('#closeFileButton').setAttribute('aria-label', active ? t('closeFile', {name:active.dbfFile.name}) : t('close'));
         for (const item of state.files) {
           const tab = document.createElement('div'); tab.className = `file-tab${item.id === state.activeId ? ' active' : ''}`;   tab.dataset.id = item.id;
           const name = document.createElement('button');
           name.type = 'button';
           name.setAttribute('aria-pressed', String(item.id === state.activeId));
            name.className = 'file-tab-name'; name.textContent = item.dbfFile.name; name.title = item.dbfFile.name;
-          const close = document.createElement('button'); close.className = 'file-tab-close'; close.type = 'button'; close.setAttribute('aria-label', `${t('close')} ${item.dbfFile.name}`); close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
+          const close = document.createElement('button'); close.className = 'file-tab-close'; close.type = 'button'; close.setAttribute('aria-label', t('closeFile', {name:item.dbfFile.name})); close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
           close.addEventListener('click', event => { event.stopPropagation(); closeFile(item.id); });
           tab.append(name,close); tab.addEventListener('click', () => activateFile(item.id)); tabs.append(tab);
           const option = document.createElement('option'); option.value = item.id; option.textContent = item.dbfFile.name; option.selected = item.id === state.activeId; select.append(option);
@@ -1260,7 +1308,11 @@
         ENCODING_OPTIONS.forEach(([value,key]) => { if (!safeTextDecoder(value)) return; const option = document.createElement('option'); option.value = value; option.textContent = t(key); encodingSelect.append(option); });
         encodingSelect.value = fileState.encodingMode; encodingSelect.addEventListener('change', async () => {
           const next = encodingSelect.value; if (next !== 'auto' && !safeTextDecoder(next)) { toast(t('unsupportedEncoding')); encodingSelect.value = fileState.encodingMode; return; }
-          fileState.encodingMode = next; renderOverview(fileState); renderFields(fileState); await readPage(fileState);
+          fileState.encodingMode = next;
+          decodeFieldNames(h, getActiveEncoding(fileState));
+          renderFields(fileState);
+          renderColumnsDialog(fileState);
+          await readPage(fileState);
         });
         details.append(detailRow(t('detailEncoding'),encodingSelect),detailRow(t('detailMemoFile'),fileState.memoFile ? fileState.memoFile.name : '—'));
         const memoNotice = $('#memoNotice'); memoNotice.hidden = !(h.hasMemoFields && !fileState.memoFile); memoNotice.textContent = memoNotice.hidden ? '' : t('noMemoAttached');
@@ -1331,7 +1383,7 @@
         if (!isPageReady(fileState) || !visibleRows(fileState).includes(row) || fileState.hiddenFields.has(field.index)) return;
         const context = {
           source: fileState, page: fileState.readyPage, row, field, loading: Boolean(cell.memoRef),
-          memoContext: { memoFile: fileState.memoFile, memoKind: fileState.memoKind, encodingMode: getActiveEncoding(fileState) }
+          memoContext: captureMemoContext(fileState)
         };
         state.activeCell = context; state.activeCellText = cell.memoRef ? '' : (cell.value || '');
         $('#cellRecord').textContent = formatNumber(row.recordNumber); $('#cellField').textContent = field.name; $('#cellType').textContent = `${field.type} · ${fieldTypeLabel(field)}`;
@@ -1378,22 +1430,35 @@
         $('#nextCellButton').addEventListener('click',() => navigateCell(1));
       }
 
+      function updateColumnSelection() {
+        const valid = Boolean($('#columnsList input:checked'));
+        $('#applyColumnsButton').disabled = !valid;
+        $('#columnError').textContent = valid ? '' : t('selectOneColumn');
+        return valid;
+      }
       function renderColumnsDialog(fileState) {
         const list = $('#columnsList'); list.replaceChildren();
         if (!fileState.header) return;
         fileState.header.fields.forEach(field => { const label = document.createElement('label'); label.className = 'column-option'; const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !fileState.hiddenFields.has(field.index); input.dataset.index = String(field.index); const span = document.createElement('span'); span.textContent = `${field.name} · ${field.type}`; label.append(input,span); list.append(label); });
+        updateColumnSelection();
       }
 
-      async function resolveCellForCsv(fileState,cell) { if (cell.memoRef && fileState.memoFile) { try { return await readMemo(fileState,cell.memoRef,cell.memoBinary); } catch { return cell.display; } } return cell.value ?? cell.display ?? ''; }
+      async function resolveCellForCsv(snapshot, cell) {
+        if (cell.memoRef && snapshot.memoContext.memoFile) {
+          try { return await readMemo(snapshot.memoContext, cell.memoRef, cell.memoBinary); }
+          catch { snapshot.memoFailed = true; return cell.display; }
+        }
+        return cell.value ?? cell.display ?? '';
+      }
       function csvEscape(value) { const text = String(value ?? ''); return /[",\r\n]/.test(text) ? `"${text.replaceAll('"','""')}"` : text; }
       function createCsvSnapshot(fileState, filename = '') {
-        if (!isPageReady(fileState)) throw new Error(t('csvFailed'));
+        if (!canExportCsv(fileState)) throw new Error(t('csvFailed'));
         // Freeze export inputs before the first memo await, including source and encoding.
         return {
           source: fileState, context: fileState.readyPage, generation: ++fileState.csvGeneration, filename,
           rows: visibleRows(fileState).map(row => ({ ...row, cells: row.cells.map(cell => ({ ...cell })) })),
           fields: fileState.header.fields.filter(field => !fileState.hiddenFields.has(field.index)).map(field => ({ ...field })),
-          memoContext: { memoFile: fileState.memoFile, memoKind: fileState.memoKind, encodingMode: getActiveEncoding(fileState) }
+          memoContext: captureMemoContext(fileState), memoFailed: false
         };
       }
       function isCsvSnapshotLive(snapshot) {
@@ -1403,13 +1468,13 @@
         return isCsvSnapshotLive(snapshot) && isCurrentPageContext(snapshot.source,snapshot.context);
       }
       async function buildCsv(snapshot) {
-        const { rows, fields, memoContext } = snapshot; const hasDeleted = rows.some(row => row.deleted); const lines = [];
+        const { rows, fields } = snapshot; const hasDeleted = rows.some(row => row.deleted); const lines = [];
         lines.push([...(hasDeleted ? ['__deleted'] : []),...fields.map(field => field.name)].map(csvEscape).join(','));
         for (const row of rows) {
           const values = []; if (hasDeleted) values.push(row.deleted ? 'true' : 'false');
           for (const field of fields) {
             if (!isCsvSnapshotLive(snapshot)) throw new Error(t('csvFailed'));
-            values.push(await resolveCellForCsv(memoContext,row.cells[field.index]));
+            values.push(await resolveCellForCsv(snapshot,row.cells[field.index]));
           }
           lines.push(values.map(csvEscape).join(','));
         }
@@ -1421,17 +1486,20 @@
       function normalizedFilenameBase() { const active = getActiveFile(); const fallback = active ? `${basename(active.dbfFile.name)}-preview` : APP_CONFIG.slug; const input = $('#outputFilename'); const cleaned = input.value.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/\.+$/g,'').trim(); let base = cleaned.replace(/\.csv$/i,'') || fallback; if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `${base}-file`; base = base.slice(0,120); input.value = base; if (active) active.outputFilename = base; return base; }
       async function copyText(text, canCopy = () => true) { if (!canCopy()) return false; try { await navigator.clipboard.writeText(text); return true; } catch { if (!canCopy()) return false; const area = document.createElement('textarea'); area.value = text; area.style.position = 'fixed'; area.style.left = '-9999px'; document.body.append(area); area.select(); const ok = document.execCommand('copy'); area.remove(); return ok; } }
       async function copyCsv() {
-        const fileState = getActiveFile(); if (!isPageReady(fileState)) { refreshCsvActions(); return; }
+        const fileState = getActiveFile(); if (!canExportCsv(fileState)) { refreshCsvActions(); return; }
         const snapshot = createCsvSnapshot(fileState);
         try {
           const csv = await buildCsv(snapshot);
           if (!isCsvSnapshotLive(snapshot)) return;
           const ok = await copyText(csv,() => isCsvSnapshotLive(snapshot));
-          if (isCsvSnapshotCurrent(snapshot)) toast(t(ok ? 'csvCopied' : 'copyFailed'));
+          if (isCsvSnapshotCurrent(snapshot)) {
+            const success = snapshot.memoFailed ? 'csvCopiedWithRefs' : 'csvCopied';
+            toast(t(ok ? success : 'copyFailed'));
+          }
         } catch { if (isCsvSnapshotCurrent(snapshot)) toast(t('csvFailed')); }
       }
       async function downloadCsv() {
-        const fileState = getActiveFile(); if (!isPageReady(fileState)) { refreshCsvActions(); return; }
+        const fileState = getActiveFile(); if (!canExportCsv(fileState)) { refreshCsvActions(); return; }
         const snapshot = createCsvSnapshot(fileState,normalizedFilenameBase());
         try {
           const csv = await buildCsv(snapshot);
@@ -1439,7 +1507,7 @@
           const url = URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
           const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${snapshot.filename}.csv`; anchor.click();
           setTimeout(() => URL.revokeObjectURL(url),1000);
-          if (isCsvSnapshotCurrent(snapshot)) toast(t('csvDownloaded'));
+          if (isCsvSnapshotCurrent(snapshot)) toast(t(snapshot.memoFailed ? 'csvDownloadedWithRefs' : 'csvDownloaded'));
         } catch { if (isCsvSnapshotCurrent(snapshot)) toast(t('csvFailed')); }
       }
 
@@ -1455,10 +1523,28 @@
       function closeDialogOnBackdrop(dialog,close = () => dialog.close()) { dialog.addEventListener('click',event => { if (event.target !== dialog) return; const rect = dialog.getBoundingClientRect(); const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom; if (outside) close(); }); }
 
       $('#chooseButton').addEventListener('click',event => { event.stopPropagation(); $('#fileInput').click(); }); $('#addFilesButton').addEventListener('click',() => $('#fileInput').click()); $('#fileInput').addEventListener('change',async event => { await addFiles(event.target.files); event.target.value = ''; });
+      $('#closeFileButton').addEventListener('click', () => {
+        closeFile(state.activeId);
+        if (state.files.length) $('#fileSelect').focus();
+      });
       const dropzone = $('#dropzone'); ['dragenter','dragover'].forEach(type => dropzone.addEventListener(type,event => { event.preventDefault(); dropzone.classList.add('dragover'); })); ['dragleave','drop'].forEach(type => dropzone.addEventListener(type,event => { event.preventDefault(); dropzone.classList.remove('dragover'); })); dropzone.addEventListener('click',() => $('#fileInput').click());  document.addEventListener('dragover',event => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); }); document.addEventListener('drop',async event => { if (!event.dataTransfer?.files?.length) return; event.preventDefault(); dropzone.classList.remove('dragover'); await addFiles(Array.from(event.dataTransfer.files)); });
       $('#fileSelect').addEventListener('change',event => activateFile(event.target.value)); $('#pageSizeSelect').addEventListener('change',async event => { const active = getActiveFile(); if (!active?.header) return; active.pageSize = Number(event.target.value); active.page = 1; await readPage(active); }); $('#showDeletedCheckbox').addEventListener('change',event => { const active = getActiveFile(); if (!active) return; active.showDeleted = event.target.checked; renderDataTable(active); });
       $('#prevButton').addEventListener('click',async () => { const active = getActiveFile(); if (!active?.header || active.page <= 1) return; active.page -= 1; await readPage(active); }); $('#nextButton').addEventListener('click',async () => { const active = getActiveFile(); if (!active?.header) return; const pages = Math.max(1,Math.ceil(active.header.effectiveRecords / active.pageSize)); if (active.page >= pages) return; active.page += 1; await readPage(active); }); $('#pageJump').addEventListener('change',async event => { const active = getActiveFile(); if (!active?.header) return; const pages = Math.max(1,Math.ceil(active.header.effectiveRecords / active.pageSize)); const page = Math.min(pages,Math.max(1,Number.parseInt(event.target.value,10) || 1)); if (page === active.page) { event.target.value = String(page); return; } active.page = page; await readPage(active); });
-      $('#columnsButton').addEventListener('click',() => { const active = getActiveFile(); if (!active?.header) return; renderColumnsDialog(active); $('#columnsDialog').showModal(); }); $('#closeColumnsButton').addEventListener('click',() => $('#columnsDialog').close()); $('#showAllColumnsButton').addEventListener('click',() => $$('#columnsList input[type="checkbox"]').forEach(input => { input.checked = true; })); $('#applyColumnsButton').addEventListener('click',() => { const active = getActiveFile(); if (!active) return; active.hiddenFields.clear(); $$('#columnsList input[type="checkbox"]').forEach(input => { if (!input.checked) active.hiddenFields.add(Number(input.dataset.index)); }); $('#columnsDialog').close(); renderDataTable(active); });
+      $('#columnsButton').addEventListener('click',() => { const active = getActiveFile(); if (!active?.header) return; renderColumnsDialog(active); $('#columnsDialog').showModal(); });
+      $('#closeColumnsButton').addEventListener('click',() => $('#columnsDialog').close());
+      $('#columnsList').addEventListener('change', updateColumnSelection);
+      $('#showAllColumnsButton').addEventListener('click', () => {
+        $$('#columnsList input').forEach(input => { input.checked = true; });
+        updateColumnSelection();
+      });
+      $('#applyColumnsButton').addEventListener('click', () => {
+        const active = getActiveFile();
+        if (!active?.header || !updateColumnSelection()) return;
+        active.hiddenFields = new Set($$('#columnsList input:not(:checked)').map(input => Number(input.dataset.index)));
+        $('#columnsDialog').close();
+        renderDataTable(active);
+        refreshCsvActions();
+      });
       $('#outputFilename').addEventListener('input',event => { const active = getActiveFile(); if (active) active.outputFilename = event.target.value; }); $('#outputFilename').addEventListener('blur',normalizedFilenameBase); $('#copyCsvButton').addEventListener('click',copyCsv); $('#downloadCsvButton').addEventListener('click',downloadCsv);
       $('#languageButton').addEventListener('click',() => { state.language = state.language === 'ja' ? 'en' : 'ja'; writeStorage(storageKey,state.language); applyLanguage(); }); const helpDialog = $('#helpDialog'); $('#helpButton').addEventListener('click',() => helpDialog.showModal()); $('#closeHelpButton').addEventListener('click',() => helpDialog.close()); closeDialogOnBackdrop(helpDialog);
       bindCellDialog(); closeDialogOnBackdrop($('#columnsDialog'));

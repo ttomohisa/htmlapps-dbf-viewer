@@ -7,7 +7,8 @@ const test = require('node:test');
 // Execute the production parser/state/export functions, with only DOM output and
 // clipboard/download delivery stubbed. Fixtures are tiny, synthetic local files.
 const source = fs.readFileSync(process.env.DBF_TEST_HTML || path.join(__dirname, '../src/index.template.html'), 'utf8');
-const names = ['closeCell','isCurrentCell','renderCellNavigation','navigateCell','copyCell','bindCellDialog','closeDialogOnBackdrop','bytesToHex','openCell','basename','extension','uniqueId','safeTextDecoder','decodeText','decodeAscii','isAllZero','parseDbfHeader','getActiveEncoding','parseMemoReference','parseFieldValue','readPage','readMemo','getActiveFile','buildFileState','activateFile','closeFile','visibleRows','renderDataLoading','renderPagination','resolveCellForCsv','csvEscape','buildCurrentCsv','normalizedFilenameBase','copyCsv','downloadCsv','pageContext','isCurrentPageContext','isPageReady','refreshCsvActions','createCsvSnapshot','isCsvSnapshotLive','isCsvSnapshotCurrent','buildCsv'];
+const { japaneseDbf, dbaseIVMemo } = require('./dbf-fixtures.cjs');
+const names = ['getAutoEncoding','decodeFieldNames','captureMemoContext','canExportCsv','closeCell','isCurrentCell','renderCellNavigation','navigateCell','copyCell','bindCellDialog','closeDialogOnBackdrop','bytesToHex','openCell','basename','extension','uniqueId','safeTextDecoder','decodeText','decodeAscii','isAllZero','parseDbfHeader','getActiveEncoding','parseMemoReference','parseFieldValue','readPage','readMemo','getActiveFile','buildFileState','activateFile','closeFile','visibleRows','renderDataLoading','renderPagination','resolveCellForCsv','csvEscape','buildCurrentCsv','normalizedFilenameBase','copyCsv','downloadCsv','pageContext','isCurrentPageContext','isPageReady','refreshCsvActions','createCsvSnapshot','isCsvSnapshotLive','isCsvSnapshotCurrent','buildCsv'];
 function extract(name) {
   const match = new RegExp('^      (?:async )?function ' + name + '\\(', 'm').exec(source);
   if (!match) return ''; // New helpers are absent on the intentionally failing baseline.
@@ -22,10 +23,11 @@ function harness() {
     return nodes.get(id);
   };
   const state = {files:[],activeId:null,generation:0,language:'en',activeCell:null,activeCellText:''};
-  const context = vm.createContext({state,TextDecoder,Uint8Array,DataView,Set,Map,Blob,Date,Math,Number,MAX_HEADER_BYTES:1024*1024,MAX_MEMO_BYTES:16*1024*1024,decoderCache:new Map(),asciiDecoder:new TextDecoder('windows-1252'),APP_CONFIG:{slug:'dbf-viewer'},$:node,fieldTypeLabel:f=>f.type,t:(key,vars)=>vars ? key+':'+JSON.stringify(vars) : key,getAutoEncoding:()=> 'windows-1252',formatNumber:String,
+  const context = vm.createContext({state,TextDecoder,Uint8Array,DataView,Set,Map,Blob,Date,Math,Number,MAX_HEADER_BYTES:1024*1024,MAX_MEMO_BYTES:16*1024*1024,decoderCache:new Map(),asciiDecoder:new TextDecoder('windows-1252'),APP_CONFIG:{slug:'dbf-viewer'},$:node,fieldTypeLabel:f=>f.type,t:(key,vars)=>vars ? key+':'+JSON.stringify(vars) : key,formatNumber:String,
     document:{body:{classList:{add(){},remove(){}}},createElement:()=>({click(){downloads.push({name:this.download,blob:blobs.get(this.href)});}})},
     URL:{createObjectURL:blob=>{const id='blob:'+blobs.size;blobs.set(id,blob);return id;},revokeObjectURL(){}},setTimeout(){},toast:x=>toasts.push(x),setBanner(){},renderFileStatus(){},renderFileManager(){},renderOverview(){},renderFields(){},renderColumnsDialog(){},
     renderDataTable:f=>tables.push({id:f.id,page:f.page,loading:f.loading,rows:f.rows.map(r=>r.cells[0].value)}),copyText:async text=>{copies.push(text);return true;}});
+  vm.runInContext(source.match(/const LANGUAGE_DRIVERS = new Map\(\[[\s\S]*?\]\);/)[0],context);
   vm.runInContext(names.map(extract).join('\n'),context);
   return {api:context,state,node,downloads,copies,toasts,tables,extract};
 }
@@ -161,4 +163,109 @@ test('keyboard button clicks at zero coordinates navigate without being treated 
   const event={clientX:0,clientY:0,target:h.node('#nextCellButton')};await h.node('#nextCellButton').dispatch('click',event);await h.node('#cellDialog').dispatch('click',event);
   assert.equal(h.node('#cellDialog').open,true);expectCell(h,2,'NAME','Beta');assert.equal(h.node('#nextCellButton').disabled,true);
   const back={clientX:0,clientY:0,target:h.node('#prevCellButton')};await h.node('#prevCellButton').dispatch('click',back);await h.node('#cellDialog').dispatch('click',back);expectCell(h,1,'NAME','Alpha');
+});
+
+async function openJapanese(h, dbfBytes, memoBytes) {
+  const dbf = new File([dbfBytes], 'People.dbf');
+  const memo = memoBytes && new File([memoBytes], 'People.dbt');
+  const file = h.api.buildFileState(dbf, await h.api.parseDbfHeader(dbf), memo);
+  h.state.files.push(file);
+  await h.api.activateFile(file.id);
+  return file;
+}
+
+test('CP932 field names and values use the same language driver, including in CSV', async () => {
+  const h = harness(), file = await openJapanese(h, japaneseDbf());
+  assert.equal(h.api.getActiveEncoding(file), 'shift_jis');
+  await inspect(h, file, 0, 0);
+  expectCell(h, 1, '氏名', '山田太郎');
+  file.hiddenFields.add(1);
+  assert.equal(await h.api.buildCurrentCsv(file), '氏名\r\n山田太郎');
+});
+
+test('field names use all 11 bytes without borrowing from the type or next name', async () => {
+  const bytes = japaneseDbf();
+  bytes.write('1234567', 32);
+  bytes.write('8e8196bc', 39, 'hex');
+  const h = harness(), file = await openJapanese(h, bytes);
+  assert.equal(file.header.fields[0].name, '1234567氏名');
+  assert.equal(file.header.fields[1].name, 'NOTE');
+});
+
+for (const [version, blockSize, value] of [
+  [0x8B, 512, 'Hello dBASE IV memo'],
+  [0x8B, 0, 'Default block size'],
+  [0x8B, 1024, 'Multi-block ' + 'x'.repeat(1500) + '  '],
+  [0xCB, 2048, 'SQL memo']
+]) test(`dBASE IV 0x${version.toString(16)}, block size ${blockSize}: inspect, copy and export only the declared body`, async () => {
+  const h = harness(), memo = dbaseIVMemo(value, blockSize);
+  const file = await openJapanese(h, japaneseDbf(version), memo);
+  await inspect(h, file, 0);
+  expectCell(h, 1, 'NOTE', value);
+  await h.api.copyCell();
+  await h.api.copyCsv();
+  assert.deepEqual(h.copies, [value, '氏名,NOTE\r\n山田太郎,' + value]);
+});
+
+test('dBASE III keeps its terminator and fixed 512-byte blocks', async () => {
+  const h = harness(), memo = Buffer.alloc(1024);
+  memo.writeUInt16LE(1024, 20);
+  memo.write('Hello dBASE III memo\x1a\x1aJUNK', 512);
+  const file = await openJapanese(h, japaneseDbf(0x83), memo);
+  await inspect(h, file, 0);
+  expectCell(h, 1, 'NOTE', 'Hello dBASE III memo');
+  assert.equal(await h.api.buildCurrentCsv(file), '氏名,NOTE\r\n山田太郎,Hello dBASE III memo');
+});
+
+test('invalid dBASE IV data leaves a copyable error, a CSV reference and usable DBF cells', async () => {
+  const memo = dbaseIVMemo();
+  const badSignature = Buffer.from(memo);
+  badSignature[515] = 1;
+  const shortLength = Buffer.from(memo);
+  shortLength.writeUInt32LE(7, 516);
+  const overrun = Buffer.from(memo);
+  overrun.writeUInt32LE(memo.length - 512 + 1, 516);
+  for (const bad of [memo.subarray(0, 21), memo.subarray(0, 519), badSignature, shortLength, overrun]) {
+    const h = harness(), file = await openJapanese(h, japaneseDbf(), bad);
+    await inspect(h, file, 0);
+    expectCell(h, 1, 'NOTE', 'memoInvalid');
+    await h.api.copyCell();
+    assert.equal(h.copies[0], 'memoInvalid');
+    const ref = h.api.csvEscape(file.rows[0].cells[1].display);
+    const csv = '氏名,NOTE\r\n山田太郎,' + ref;
+    await h.api.copyCsv();
+    assert.equal(h.copies[1], csv);
+    assert.equal(h.toasts.at(-1), 'csvCopiedWithRefs');
+    await h.api.downloadCsv();
+    assert.equal(await h.downloads[0].blob.text(), csv);
+    assert.equal(h.toasts.at(-1), 'csvDownloadedWithRefs');
+    await inspect(h, file, 0, 0);
+    expectCell(h, 1, '氏名', '山田太郎');
+  }
+});
+
+test('a dangling Shift_JIS lead byte at the 11-byte boundary cannot corrupt either field', async () => {
+  const bytes = japaneseDbf();
+  bytes.write('1234567890', 32);
+  bytes[42] = 0x8E;
+  const h = harness(), file = await openJapanese(h, bytes);
+  assert.equal(file.header.fields[0].name, '1234567890');
+  assert.equal(file.header.fields[1].name, 'NOTE');
+});
+
+test('a pending dBASE IV export retains CP932 names, values and memo bytes after an encoding change', async () => {
+  const h = harness(), file = await openJapanese(h, japaneseDbf(), dbaseIVMemo(Buffer.from('8e8196bc', 'hex')));
+  const gate = gateFile(file.memoFile);
+  file.memoFile = gate.file;
+  const csv = h.api.buildCurrentCsv(file);
+  await waitForReads(gate);
+  file.encodingMode = 'windows-1252';
+  h.api.decodeFieldNames(file.header, file.encodingMode);
+  await h.api.readPage(file);
+  assert.notEqual(file.header.fields[0].name, '氏名');
+  for (let i = 0; i < 3; i++) {
+    await waitForReads(gate, i + 1);
+    await gate.pending[i].resolve();
+  }
+  assert.equal(await csv, '氏名,NOTE\r\n山田太郎,氏名');
 });
